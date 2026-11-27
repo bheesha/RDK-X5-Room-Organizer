@@ -1,304 +1,370 @@
 # Autonomous Room Organizer
 
-## Project Proposal: RDK X5 Robotics Dream Keeper Challenge
+## AI System Architecture: RDK X5 Robotics Dream Keeper Challenge
 
-### 1. Project Concept
+### 1. System Overview
 
-The Autonomous Room Organizer is an intelligent mobile robot designed to identify, collect, and sort misplaced household objects into designated storage locations.
+The Autonomous Room Organizer is a mobile robotic system designed to autonomously detect, collect, and sort lightweight household objects.
 
-The initial prototype will focus on two categories of objects: clothing items and small toy balls. The robot will recognize these objects using computer vision, navigate toward them, pick them up using a robotic arm and gripper, and place them into their corresponding baskets.
+The robot will initially recognize two categories:
 
-Clothing items will be deposited into a laundry basket, while toy balls will be placed into a separate storage basket.
+- Clothing items, initially focusing on rolled-up socks.
+- Small toy balls, initially focusing on lightweight foam balls.
 
-The project aims to integrate artificial intelligence, autonomous navigation, robotic manipulation, and decision-making into a functional robotic system capable of performing a practical household organization task.
+Each category will have a designated destination. Clothing will be delivered to a laundry basket, while toy balls will be delivered to a separate storage basket.
 
-The D-Robotics RDK X5 will serve as the primary computing platform for AI perception and high-level robotic control.
+The system will combine camera-based AI perception, object localization, decision-making, mobile navigation, and robotic manipulation.
 
-### 2. Problem Statement
+The D-Robotics RDK X5 will act as the primary computing platform. ROS 2 will provide communication between the robot's software modules.
 
-Keeping indoor spaces organized requires repetitive activities such as collecting clothes from the floor, picking up scattered toys, and placing objects in their designated locations.
+### 2. High-Level System Architecture
 
-Existing household cleaning robots primarily focus on tasks such as vacuuming and floor cleaning. However, collecting and sorting physical objects requires additional capabilities, including object recognition, robotic grasping, navigation, and task planning.
+The robot will operate through a perception, decision-making, and actuation pipeline.
 
-For example, a robot must be able to distinguish between a piece of clothing and a toy ball, determine how to approach and grasp each object, and select the correct destination.
+```mermaid
+flowchart TD
+    A["Camera"] --> B["Image Processing"]
+    B --> C["AI Object Detection"]
+    C --> D["Object Localization"]
+    D --> E["Task Decision System"]
 
-This project explores how a mobile robot equipped with edge AI and a robotic manipulator can autonomously perform these tasks in a controlled indoor environment.
+    E --> F{"Object Category?"}
 
-### 3. Intended Users and Applications
+    F -->|Clothing| G["Laundry Basket"]
+    F -->|Toy Ball| H["Toy Basket"]
 
-The Autonomous Room Organizer is intended to explore robotic assistance for individuals who regularly perform household organization tasks.
+    G --> I["Navigation Controller"]
+    H --> I
 
-Potential users include:
+    I --> J["Mobile Robot Base"]
+    J --> K["Approach Object"]
 
-- People seeking assistance with repetitive household tidying.
-- Families managing scattered clothing and children's toys.
-- Individuals with limited mobility who may benefit from assistive robotic technologies.
-- Robotics researchers and students interested in autonomous mobile manipulation.
+    K --> L["Robotic Arm Controller"]
+    L --> M["Gripper"]
+    M --> N["Pick Up Object"]
 
-The initial prototype will serve as a proof of concept rather than a consumer-ready household robot.
+    N --> O["Navigate to Selected Basket"]
+    O --> P["Release Object"]
+    P --> Q["Verify Task Outcome"]
 
-### 4. Operating Scenario and Constraints
+    Q --> R{"More Objects?"}
+    R -->|Yes| A
+    R -->|No| S["Task Complete"]
+```
 
-#### 4.1 Operating Environment
+This diagram represents the intended logical sequence. In implementation, destination selection will be stored by the task manager while navigation and manipulation are executed.
 
-The robot will operate in a controlled indoor environment with a flat floor, adequate lighting, and two designated collection baskets.
+### 3. Core System Modules
 
-The environment will contain lightweight clothing items and small toy balls positioned within an accessible working area.
+| Module | Responsibility | Inputs | Outputs | Potential Failure |
+|---|---|---|---|---|
+| Camera Interface | Capture images of the environment | Camera sensor | Image frames | Camera disconnected or corrupted images |
+| AI Object Detector | Identify clothing and toy balls | Image frames | Class labels, bounding boxes, confidence scores | Incorrect or missed detections |
+| Object Localization | Estimate object positions | Detections, camera calibration, optional distance measurements | Estimated target position | Inaccurate depth or coordinate estimates |
+| Task Manager | Select objects and determine destinations | Object locations, classifications, system feedback | Navigation and manipulation goals | Incorrect target selection or stalled task |
+| Navigation Controller | Move the robot between locations | Target positions, odometry, obstacle information | Velocity commands | Localization error or blocked path |
+| Motor Interface | Execute movement commands | Velocity commands | Motor control signals, feedback | Motor stall or communication failure |
+| Arm Controller | Position the robotic arm | Target grasp pose | Joint commands and execution status | Unreachable target or joint error |
+| Gripper Controller | Grasp and release objects | Open and close commands | Gripper actuation and status | Object slipping or unsuccessful grasp |
+| Safety Monitor | Monitor system operation | Stop input, command timeouts, available fault signals | Stop or shutdown commands | Failure to detect a fault without adequate sensing |
 
-The robot will be expected to:
+### 4. Perception System
 
-1. Observe the surrounding environment using its camera.
-2. Identify clothing items and toy balls.
-3. Determine the location of a selected object.
-4. Navigate toward the object.
-5. Position its robotic arm and gripper.
-6. Pick up the object.
-7. Determine which basket corresponds to the detected object category.
-8. Transport the object to the appropriate basket.
-9. Release the object into the basket.
-10. Continue searching for additional objects when appropriate.
+#### 4.1 Camera Input
 
-The laundry basket and toy storage basket will initially remain at fixed, predefined locations to simplify navigation and task planning.
+A camera will capture images of the robot's surroundings.
 
-#### 4.2 Operating Constraints
+The camera will be positioned to provide visibility of objects on the floor within the robot's working area.
 
-The initial prototype will operate under the following constraints:
+The initial system will use an RGB image stream for object recognition.
 
-- Only two object categories will be supported: clothing and toy balls.
-- Initial clothing tests will prioritize small, lightweight items such as rolled-up socks.
-- Toy ball testing will prioritize lightweight foam or similarly graspable balls.
-- Objects must fall within the robotic arm's payload and reach limitations.
-- The robot will operate on relatively flat indoor surfaces.
-- Object recognition may be affected by lighting, occlusion, and object orientation.
-- Navigation and manipulation will depend on the capabilities of the available motors, sensors, and actuators.
-- The robot will not attempt to manipulate sharp, heavy, fragile, or hazardous objects.
-- Initial testing will use controlled object placements and predefined basket locations.
+The camera type, mounting position, resolution, and interface will be finalized during hardware integration.
 
-These constraints will allow development to focus on reliable autonomous sorting before attempting more complex household environments.
+#### 4.2 Object Detection
 
-### 5. User Interaction Model
+A lightweight object detection model will be selected and evaluated for deployment on the RDK X5.
 
-The robot will initially use a simple task-based interaction model.
+YOLO-based object detection is a candidate because it produces object classes, confidence scores, and bounding boxes.
 
-A user will initiate the organization task through a software command or basic control interface.
+The two target categories will be:
 
-Once the task begins, the robot will attempt to complete the sorting process autonomously without requiring the user to control individual movements.
+1. Clothing
+2. Toy ball
 
-#### Proposed Interaction Sequence
+Model selection will depend on compatibility with the RDK X5, available training data, inference performance, and detection accuracy.
 
-**Step 1: Task Initialization**
+If a pretrained model does not reliably distinguish the selected objects, a small custom dataset may be collected and used for fine-tuning.
 
-The user starts the organization task.
+#### 4.3 Object Localization
 
-**Step 2: Object Detection**
+Object detection provides a position in the camera image, but robotic navigation and grasping require spatial information.
 
-The robot uses its camera and object detection model to locate supported objects.
+The localization module will estimate where a detected object is located relative to the robot.
 
-**Step 3: Object Classification**
+The initial approach will investigate camera calibration and floor-plane geometry, assuming supported objects are positioned on a relatively flat floor.
 
-The perception system classifies each detected object as clothing or a toy ball.
+If this method is insufficient, an additional distance sensor or depth camera may be considered.
 
-**Step 4: Target Selection**
+The resulting target coordinates will be passed to the navigation and manipulation modules.
 
-The decision-making system selects an accessible object and determines the next action.
+#### 4.4 Perception Failure Handling
 
-**Step 5: Navigation**
+The perception system will reject detections with confidence values below a configurable threshold.
 
-The robot moves toward the selected object and positions itself for manipulation.
+When an object cannot be confidently identified, the robot will avoid attempting a grasp.
 
-**Step 6: Object Manipulation**
+If the object location becomes uncertain, the robot will stop its approach and request updated perception data.
 
-The robotic arm and gripper attempt to grasp and lift the object.
+### 5. Decision-Making System
 
-**Step 7: Destination Selection**
+The task manager will coordinate the complete organization process using a finite-state machine.
 
-The robot assigns a destination based on the detected category:
+#### Planned States
 
-- Clothing: Laundry basket
-- Toy ball: Toy storage basket
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Search: Start Task
+    Search --> SelectTarget: Object Detected
+    SelectTarget --> Approach: Valid Target
+    Approach --> Grasp: Within Reach
+    Grasp --> Deliver: Grasp Successful
+    Deliver --> Release: Basket Reached
+    Release --> Verify
+    Verify --> Search: Continue Sorting
+    Search --> Complete: No More Targets
+    Complete --> Idle
 
-**Step 8: Object Delivery**
+    SelectTarget --> Search: Invalid Target
+    Approach --> Recovery: Navigation Failure
+    Grasp --> Recovery: Grasp Failure
+    Deliver --> Recovery: Navigation Failure
+    Recovery --> Search: Retry or Skip
+    Recovery --> Idle: Stop Requested
+```
 
-The robot moves toward the designated basket and releases the object.
+The task manager will maintain information about the selected object, its category, its estimated position, and its assigned basket.
 
-**Step 9: Task Continuation**
+#### Sorting Rules
 
-The robot searches for additional supported objects or ends the task when no further targets are detected.
-
-A manual stop mechanism will be included to allow the user to interrupt robot operation when necessary.
-
-### 6. Core Intelligent Capabilities
-
-#### 6.1 Perception and Object Recognition
-
-The robot will use camera-based computer vision to detect and classify clothing items and toy balls.
-
-The perception system will process camera frames and produce information such as:
-
-- Detected object category.
-- Object location within the camera image.
-- Detection confidence score.
-- Bounding-box coordinates.
-
-Additional localization methods will be investigated to estimate the position of detected objects relative to the robot.
-
-AI inference will be designed to use the RDK X5's available BPU acceleration capabilities.
-
-The initial perception system will focus on reliable detection of a limited set of supported objects rather than general-purpose recognition of all household items.
-
-#### 6.2 Autonomous Decision-Making
-
-The decision-making system will coordinate the robot's perception, mobility, and manipulation components.
-
-Its responsibilities will include:
-
-- Selecting objects for collection.
-- Determining whether an object is accessible.
-- Choosing the appropriate collection basket.
-- Coordinating navigation and grasping.
-- Monitoring task execution.
-- Responding to unsuccessful grasp attempts.
-- Determining when to continue or end an organization task.
-
-A task-state approach will be used to manage the robot's sequence of operations.
-
-For example, if the robot detects a toy ball, the system will select the toy basket as its destination. If it detects a supported clothing item, the system will select the laundry basket.
-
-#### 6.3 Autonomous Navigation
-
-The mobile platform will allow the robot to travel between detected objects and designated collection baskets.
-
-Initial development will focus on:
-
-- Basic movement control.
-- Approaching detected objects.
-- Navigating toward predefined basket locations.
-- Avoiding obstacles within the supported operating environment.
-- Positioning the robot for successful grasping and object delivery.
-
-Advanced mapping and navigation features may be explored after the initial sorting system becomes reliable.
-
-#### 6.4 Robotic Manipulation
-
-The robot will use a robotic arm and gripper to collect and release supported objects.
-
-The manipulation system will perform several operations:
-
-1. Position the arm near the target object.
-2. Adjust the gripper to approach the object.
-3. Close the gripper to secure the object.
-4. Lift the object from the floor.
-5. Maintain the grasp during transportation.
-6. Release the object at its destination.
-
-The initial manipulation system will prioritize objects with manageable shapes and weights.
-
-Rolled-up socks and small foam balls will serve as initial test objects. Handling loose or irregularly shaped clothing will be considered an additional development goal.
-
-### 7. Innovation and Technical Contribution
-
-The project's primary contribution is the integration of edge AI, autonomous navigation, robotic manipulation, and object-based sorting into a single mobile robotic platform.
-
-Unlike a standard object detection demonstration, the robot will not stop after recognizing an object. It will use the classification result to determine a physical action and select an appropriate destination.
-
-The proposed system will demonstrate:
-
-**1. AI-Driven Object Sorting**
-
-The robot will distinguish between clothing and toy balls and use their categories to determine where each object belongs.
-
-**2. Integration of Perception and Physical Manipulation**
-
-Computer vision outputs will influence the robot's navigation, arm positioning, and grasping operations.
-
-**3. Autonomous Task Execution**
-
-The robot will coordinate multiple actions, from object identification to final placement, using a structured decision-making system.
-
-**4. Edge AI Processing**
-
-The RDK X5 will be used for AI inference and high-level robotic control, supporting experimentation with intelligent robotics on an embedded computing platform.
-
-**5. Modular Robotic Architecture**
-
-The system will be designed with separate perception, decision-making, navigation, and manipulation modules to support testing, troubleshooting, and future improvements.
-
-The project does not claim that household object sorting is a new robotics concept. Instead, it focuses on designing, implementing, and evaluating a practical autonomous sorting prototype using the RDK X5 platform.
-
-### 8. Measurable Success Targets
-
-The prototype will be evaluated using measurable engineering metrics.
-
-| Metric | Proposed Target |
+| Detected Category | Destination |
 |---|---|
-| Object detection success | At least 80% on supported test objects |
-| Grasping success | At least 70% of controlled grasp attempts |
-| End-to-end sorting success | At least 60% of autonomous sorting cycles |
-| Object categories | 2 categories: clothing and toy balls |
-| Sorting accuracy | At least 90% correct basket selection for successfully classified objects |
-| Navigation | Approach designated object and basket locations without collision in controlled tests |
-| Safety | Manual emergency stop and safe actuator shutdown |
+| Clothing | Laundry basket |
+| Toy ball | Toy storage basket |
+| Unknown or unsupported object | Ignore and continue searching |
 
-#### Evaluation Method
+Initially, both baskets will occupy predefined positions.
 
-Object detection performance will be evaluated through repeated trials using supported clothing items and toy balls.
+This will reduce navigation complexity during development and allow testing to focus on the integration of object detection, movement, and manipulation.
 
-Grasping performance will be measured by the proportion of attempts in which the robot successfully lifts an object.
+### 6. Navigation and Mobility
 
-Sorting accuracy will be evaluated by whether the robot selects the correct basket for the detected category.
+The navigation system will move the robot between detected objects and their assigned baskets.
 
-End-to-end sorting success will require the robot to detect, approach, grasp, transport, and release an object into the correct basket without manual intervention.
+The initial implementation will use controlled indoor navigation with predefined destination locations.
 
-AI inference latency and frame-processing rate will also be recorded during development.
+Planned navigation capabilities include:
 
-These values represent proposed development targets rather than previously achieved results.
+- Basic forward, backward, and turning movements.
+- Approaching estimated object positions.
+- Reaching predefined collection locations.
+- Stopping when obstacles are detected.
+- Providing movement completion or failure feedback.
 
-### 9. Minimum Viable Prototype
+Wheel encoder odometry and additional obstacle sensing may be used, depending on the finalized hardware.
 
-The minimum viable prototype will focus on demonstrating a reliable autonomous sorting process involving two object categories and two designated baskets.
+Advanced SLAM and full-room mapping are not required for the initial minimum viable prototype.
 
-The robot should be able to:
+#### Navigation Safety
 
-1. Detect a supported clothing item or toy ball.
-2. Classify the object.
-3. Estimate its position.
-4. Move toward the object.
-5. Pick it up using the robotic arm and gripper.
-6. Select the correct basket based on the object category.
-7. Transport the object to that basket.
-8. Release the object.
+The robot will operate at limited speeds during initial testing.
 
-The minimum demonstration goal is to successfully sort at least one supported clothing item and one toy ball into their respective baskets.
+Movement commands will have timeouts so that communication failures do not result in indefinite motion.
 
-The robot will initially operate with fixed basket locations and controlled object placements to reduce unnecessary complexity.
+A manual stop command will be available, with a hardware emergency-stop mechanism planned for the motor and actuator power system.
 
-### 10. Future Improvements
+### 7. Robotic Arm and Gripper System
 
-Once the minimum viable prototype is functioning reliably, possible improvements include:
+The manipulation system will consist of a robotic arm and an end-effector gripper.
 
-- Recognizing additional household object categories.
-- Handling loose T-shirts and other irregularly shaped clothing.
-- Sorting multiple objects during a single cleaning session.
-- Recognizing baskets dynamically instead of relying on fixed locations.
-- Improving grasp planning for different object shapes.
-- Developing more advanced obstacle avoidance and navigation.
-- Implementing automatic recovery from unsuccessful grasps.
-- Adding a user interface for monitoring and controlling tasks.
-- Extending the system to larger and less controlled indoor environments.
+The initial design will prioritize one arm to reduce mechanical complexity and integration risk.
 
-These features will remain optional until the core autonomous sorting system has been successfully demonstrated.
+The arm will be responsible for positioning the gripper near the selected object, while the gripper will secure and release it.
 
-### 11. Expected Outcome
+#### Planned Manipulation Sequence
 
-By December 15, 2026, the project aims to demonstrate an autonomous mobile robot capable of recognizing, collecting, and sorting lightweight household objects into two designated baskets.
+1. Receive the estimated object position.
+2. Check whether the target is within the arm's reachable workspace.
+3. Move the arm toward a predefined approach pose.
+4. Position the gripper near the object.
+5. Close the gripper.
+6. Lift the object.
+7. Move the arm into a safe transport position.
+8. Release the object when the destination basket has been reached.
 
-The demonstration will focus on two categories: clothing and toy balls.
+The exact joint configuration and grasping mechanism will depend on the final mechanical design.
 
-The robot will use the RDK X5 for AI-based perception and high-level coordination, integrating navigation and robotic manipulation to complete a meaningful physical task.
+Grasp success will be verified using available feedback or an additional observation step where feasible.
 
-The final project will include source code, hardware and software documentation, experimental testing results, and a demonstration video.
+### 8. Computing Architecture
 
-The primary measure of success will be the robot's ability to complete an autonomous sorting cycle, from object detection to placement in the correct basket, without manual intervention.
+The RDK X5 includes an ARM CPU and an AI acceleration unit called the BPU.
+
+The proposed system will divide processing responsibilities between these components.
+
+| Computing Resource | Planned Responsibilities |
+|---|---|
+| RDK X5 BPU | Object detection neural network inference |
+| RDK X5 CPU | Image preparation, detection post-processing, object localization, task planning, ROS 2 communication, navigation decisions and arm coordination |
+| Microcontroller, if required | Motor PWM generation, servo control, encoder reading and low-level actuator communication |
+| Off-board computer | Optional development, model training, debugging and visualization |
+
+The autonomous demonstration is intended to run its primary perception and decision-making processes on the RDK X5.
+
+An off-board computer may be used during development, but continuous cloud processing is not part of the minimum viable design.
+
+The final compute allocation will be validated after selecting the camera, AI model, motor controllers, and robotic arm.
+
+### 9. ROS 2 Software Architecture
+
+The proposed software will use ROS 2 Humble-compatible interfaces.
+
+D-Robotics TogetheROS.Bot and its available hardware-accelerated packages will be evaluated for integration with the RDK X5.
+
+#### 9.1 Planned ROS 2 Node Graph
+
+```mermaid
+flowchart TD
+    Camera["camera_node"]
+    Detector["object_detector_node"]
+    Localizer["object_localizer_node"]
+    Manager["task_manager_node"]
+    Navigator["navigation_node"]
+    Motor["motor_controller_node"]
+    Arm["arm_controller_node"]
+    Gripper["gripper_controller_node"]
+    Safety["safety_monitor_node"]
+
+    Camera -->|"/camera/image_raw"| Detector
+    Detector -->|"/detections"| Localizer
+    Localizer -->|"/objects"| Manager
+
+    Manager -->|"/navigate_to_pose"| Navigator
+    Navigator -->|"/cmd_vel"| Motor
+
+    Manager -->|"/arm/move_to_pose"| Arm
+    Manager -->|"/gripper/command"| Gripper
+
+    Motor -->|"/odom"| Navigator
+    Navigator -->|"/navigation/status"| Manager
+    Arm -->|"/arm/status"| Manager
+    Gripper -->|"/gripper/status"| Manager
+
+    Safety -.->|"/safety/stop"| Navigator
+    Safety -.->|"/safety/stop"| Motor
+    Safety -.->|"/safety/stop"| Arm
+    Safety -.->|"/safety/stop"| Gripper
+```
+
+This is a proposed application-level ROS 2 graph. Some node names and communication interfaces may change when actual hardware drivers and software packages are selected.
+
+#### 9.2 Proposed ROS 2 Topics
+
+| Topic | Message Type | Purpose | Target Rate |
+|---|---|---|---|
+| `/camera/image_raw` | `sensor_msgs/msg/Image` | Camera input | 15 Hz |
+| `/detections` | `vision_msgs/msg/Detection2DArray` | Object detection results | 5 to 10 Hz |
+| `/objects` | Custom object-location message | Classified objects with estimated positions | 5 Hz |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | Mobile base velocity commands | 10 Hz |
+| `/odom` | `nav_msgs/msg/Odometry` | Robot motion estimate | 10 to 20 Hz |
+| `/arm/status` | `std_msgs/msg/String` | Arm execution status | On state change |
+| `/gripper/status` | `std_msgs/msg/String` | Gripper execution status | On state change |
+| `/navigation/status` | `std_msgs/msg/String` | Navigation execution status | On state change |
+| `/safety/stop` | `std_msgs/msg/Bool` | Software stop request | Event-driven, with a latched stop state |
+
+These rates are initial design targets, not measured performance values.
+
+The final values will depend on camera throughput, BPU inference time, controller responsiveness, and overall system load.
+
+The status topics are simplified planning interfaces. Structured status and error messages may replace them during implementation.
+
+#### 9.3 Proposed ROS 2 Actions and Services
+
+| Interface | Type | Purpose |
+|---|---|---|
+| `/start_sorting` | `std_srvs/srv/Trigger` | Start an autonomous sorting task |
+| `/navigate_to_pose` | `nav2_msgs/action/NavigateToPose` | Navigate to a target position if the selected navigation stack supports it |
+| `/arm/move_to_pose` | Custom action | Execute an arm movement and return its result |
+| `/gripper/command` | Custom action | Open or close the gripper and report completion |
+| `/cancel_sorting` | `std_srvs/srv/Trigger` | Request task cancellation |
+
+The exact navigation action will be adapted if a simpler controller is chosen instead of Nav2.
+
+Hardware-independent modules will communicate through defined ROS 2 interfaces to simplify testing and integration.
+
+### 10. Failure Detection and Recovery
+
+The robot will include basic recovery logic for common failures.
+
+| Failure | Detection Method | Planned Response |
+|---|---|---|
+| Object not detected | No valid detection above threshold | Continue searching or stop after a timeout |
+| Incorrect or uncertain classification | Low confidence or inconsistent predictions | Skip the object |
+| Object location uncertainty | Invalid geometry or stale position estimate | Request updated perception |
+| Obstacle blocks movement | Obstacle sensor or navigation failure feedback | Stop, retry or skip target |
+| Gripper fails to secure object | Gripper feedback or visual verification | Retry a limited number of times |
+| Object falls during transport | Grasp feedback or visual verification where available | Stop and attempt recovery |
+| Hardware communication failure | Missing controller response or command timeout | Disable affected actuator commands and enter a safe state |
+
+A limit will be placed on repeated attempts to prevent the robot from becoming stuck in an indefinite loop.
+
+Safety-related failures will take priority over normal task execution.
+
+### 11. End-to-End Data Flow
+
+The complete proposed processing sequence is:
+
+1. The camera captures an image.
+2. The RDK X5 preprocesses the image.
+3. The BPU executes object detection inference.
+4. CPU-based post-processing extracts object categories and bounding boxes.
+5. The localization module estimates the object's position.
+6. The task manager selects a target and assigns the correct basket.
+7. The navigation module generates motion commands.
+8. The robot approaches the object.
+9. The arm and gripper perform the grasping sequence.
+10. The robot transports the object to its assigned basket.
+11. The gripper releases the object.
+12. The task manager checks the result and determines the next action.
+
+### 12. Performance Evaluation
+
+The following performance measurements will be collected during development:
+
+- AI inference latency in milliseconds.
+- Camera processing frame rate.
+- Object detection success rate.
+- Object localization error where measurable.
+- Navigation completion rate.
+- Grasping success rate.
+- Correct basket selection rate.
+- End-to-end sorting success rate.
+- Average time required to sort one object.
+
+These measurements will help identify the system's main performance limitations.
+
+### 13. Current Implementation Status
+
+The following early development tasks have been performed on the RDK X5:
+
+- Ubuntu system installation and board initialization.
+- Remote SSH access.
+- GPIO loopback verification.
+- Initial exploration of MobileNetV2 image classification.
+
+The camera-based sorting pipeline, object detection model, navigation system, robotic manipulator, and full ROS 2 integration remain planned development tasks.
+
+The architecture presented in this document describes the intended system and will be updated as components are selected, implemented, and validated.
 
 ---
 
